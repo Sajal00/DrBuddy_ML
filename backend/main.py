@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from backend.predictor import predict
@@ -7,6 +8,16 @@ from backend.predictor import predict
 app = FastAPI(
     title="Heart Disease Prediction API",
     version="1.0.0"
+)
+# Configure CORS Middleware to handle OPTIONS handshakes
+app.add_middleware(
+    CORSMiddleware,
+    # In production, replace with your exact React app URL
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],  # This explicitly opens up POST, GET, OPTIONS, etc.
+    # This allows x-api-key and Content-Type to pass through
+    allow_headers=["*"],
 )
 
 # input schema matching training features
