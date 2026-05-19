@@ -1,50 +1,158 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { predictHeartDisease } from "../API/predictHeartDiseaseAPI";
 
-export default function HeartDisease() {
-  // Initialize state using your sample data schema as baseline defaults
-  const [formData, setFormData] = useState({
-    age: 52,
-    sex: 1,
-    cp: 0,
-    trestbps: 125,
-    chol: 212,
-    fbs: 0,
-    restecg: 1,
-    thalach: 168,
-    exang: 0,
-    oldpeak: 1.0,
-    slope: 2,
-    ca: 0,
-    thal: 2,
-  });
+const INITIAL_FORM_DATA = {
+  age: 52,
+  sex: 1,
+  cp: 0,
+  trestbps: 125,
+  chol: 212,
+  fbs: 0,
+  restecg: 1,
+  thalach: 168,
+  exang: 0,
+  oldpeak: 1.0,
+  slope: 2,
+  ca: 0,
+  thal: 2,
+};
 
+const SELECT_OPTIONS = {
+  sex: [
+    { value: 1, label: "Male" },
+    { value: 0, label: "Female" },
+  ],
+  cp: [
+    { value: 0, label: "0: Typical Angina" },
+    { value: 1, label: "1: Atypical Angina" },
+    { value: 2, label: "2: Non-anginal Pain" },
+    { value: 3, label: "3: Asymptomatic" },
+  ],
+  fbs: [
+    { value: 0, label: "0: False / Normal" },
+    { value: 1, label: "1: True / Elevated" },
+  ],
+  restecg: [
+    { value: 0, label: "0: Normal" },
+    { value: 1, label: "1: ST-T Wave Abnormality" },
+    { value: 2, label: "2: Left Ventricular Hypertrophy" },
+  ],
+  exang: [
+    { value: 0, label: "0: No" },
+    { value: 1, label: "1: Yes" },
+  ],
+  slope: [
+    { value: 0, label: "0: Upsloping" },
+    { value: 1, label: "1: Flat" },
+    { value: 2, label: "2: Downsloping" },
+  ],
+  thal: [
+    { value: 0, label: "0: Normal" },
+    { value: 1, label: "1: Fixed Defect" },
+    { value: 2, label: "2: Reversible Defect" },
+    { value: 3, label: "3: Unknown" },
+  ],
+};
+
+const FORM_FIELDS = [
+  {
+    name: "age",
+    label: "Age (Years)",
+    type: "number",
+    min: 1,
+    max: 120,
+  },
+  {
+    name: "sex",
+    label: "Biological Sex",
+    type: "select",
+  },
+  {
+    name: "cp",
+    label: "Chest Pain Type (CP)",
+    type: "select",
+  },
+  {
+    name: "trestbps",
+    label: "Resting Blood Pressure (mm Hg)",
+    type: "number",
+  },
+  {
+    name: "chol",
+    label: "Serum Cholesterol (mg/dl)",
+    type: "number",
+  },
+  {
+    name: "fbs",
+    label: "Fasting Blood Sugar > 120 mg/dl",
+    type: "select",
+  },
+  {
+    name: "restecg",
+    label: "Resting ECG Results",
+    type: "select",
+  },
+  {
+    name: "thalach",
+    label: "Max Heart Rate (Thalach)",
+    type: "number",
+  },
+  {
+    name: "exang",
+    label: "Exercise Induced Angina",
+    type: "select",
+  },
+  {
+    name: "oldpeak",
+    label: "ST Depression (Oldpeak)",
+    type: "number",
+    step: "0.1",
+  },
+  {
+    name: "slope",
+    label: "Peak Exercise ST Slope",
+    type: "select",
+  },
+  {
+    name: "ca",
+    label: "Fluoroscopy Vessels (0-4) (ca)",
+    type: "number",
+    min: 0,
+    max: 4,
+  },
+  {
+    name: "thal",
+    label: "Thalassemia Status (Thal)",
+    type: "select",
+  },
+];
+
+export default function HeartDisease() {
+  const [formData, setFormData] = useState(INITIAL_FORM_DATA);
   const [prediction, setPrediction] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState("");
 
-  // Handle value changes safely mapping numbers appropriately
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
+  const handleInputChange = useCallback((event) => {
+    const { name, value } = event.target;
+
+    setFormData((prevState) => ({
+      ...prevState,
       [name]:
         name === "oldpeak" ? parseFloat(value) || 0 : parseInt(value, 10) || 0,
     }));
-  };
+  }, []);
 
-  const handleSubmit = async (e) => {
-    console.log("cALLLLLINH");
+  const handleSubmit = async (event) => {
+    event.preventDefault();
 
-    e.preventDefault();
     setLoading(true);
-    setError(null);
+    setError("");
     setPrediction(null);
 
     try {
-      const data = await predictHeartDisease(formData);
-      console.log("data", data);
-      setPrediction(data.prediction);
+      const response = await predictHeartDisease(formData);
+      setPrediction(response.prediction);
     } catch (err) {
       setError(
         err.message || "Could not establish server connection pipeline.",
@@ -54,293 +162,128 @@ export default function HeartDisease() {
     }
   };
 
+  const renderInputField = (field) => {
+    const { name, label, type, ...rest } = field;
+
+    return (
+      <div key={name} style={styles.inputGroup}>
+        <label style={styles.label}>{label}</label>
+
+        {type === "select" ? (
+          <select
+            name={name}
+            value={formData[name]}
+            onChange={handleInputChange}
+            style={styles.select}
+          >
+            {SELECT_OPTIONS[name].map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            type={type}
+            name={name}
+            value={formData[name]}
+            onChange={handleInputChange}
+            style={styles.input}
+            {...rest}
+          />
+        )}
+      </div>
+    );
+  };
+
+  const isHighRisk = prediction === 1;
+
   return (
     <div style={styles.container}>
-      {/* Branding Header Area */}
-      <div style={styles.header}>
-        <div style={styles.brandIcon}>❤</div>
-        <div>
+      {/* Header */}
+      <header style={styles.header}>
+        <div style={styles.titleContainer}>
           <h1 style={styles.mainTitle}>DrBuddy</h1>
-          <p style={styles.tagline}>
-            Heart Disease Diagnostic Module // Random Forest Pipeline
-          </p>
         </div>
-      </div>
+      </header>
 
       <div style={styles.layoutGrid}>
-        {/* Left Side: Parameters Entry Form */}
+        {/* Form Section */}
         <form onSubmit={handleSubmit} style={styles.card}>
           <h2 style={styles.sectionTitle}>Patient Clinical Metrics</h2>
-          <div style={styles.formGrid}>
-            {/* Age */}
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>Age (Years)</label>
-              <input
-                type="number"
-                name="age"
-                value={formData.age}
-                onChange={handleInputChange}
-                style={styles.input}
-                min="1"
-                max="120"
-              />
-            </div>
 
-            {/* Sex */}
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>Biological Sex</label>
-              <select
-                name="sex"
-                value={formData.sex}
-                onChange={handleInputChange}
-                style={styles.select}
-              >
-                <option value={1}>Male</option>
-                <option value={0}>Female</option>
-              </select>
-            </div>
-
-            {/* Chest Pain */}
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>Chest Pain Type (CP)</label>
-              <select
-                name="cp"
-                value={formData.cp}
-                onChange={handleInputChange}
-                style={styles.select}
-              >
-                <option value={0}>0: Typical Angina</option>
-                <option value={1}>1: Atypical Angina</option>
-                <option value={2}>2: Non-anginal Pain</option>
-                <option value={3}>3: Asymptomatic</option>
-              </select>
-            </div>
-
-            {/* Resting Blood Pressure */}
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>Resting Blood Pressure (mm Hg)</label>
-              <input
-                type="number"
-                name="trestbps"
-                value={formData.trestbps}
-                onChange={handleInputChange}
-                style={styles.input}
-              />
-            </div>
-
-            {/* Serum Cholesterol */}
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>Serum Cholesterol (mg/dl)</label>
-              <input
-                type="number"
-                name="chol"
-                value={formData.chol}
-                onChange={handleInputChange}
-                style={styles.input}
-              />
-            </div>
-
-            {/* Fasting Blood Sugar */}
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>
-                Fasting Blood Sugar &gt; 120 mg/dl
-              </label>
-              <select
-                name="fbs"
-                value={formData.fbs}
-                onChange={handleInputChange}
-                style={styles.select}
-              >
-                <option value={0}>0: False / Normal</option>
-                <option value={1}>1: True / Elevated</option>
-              </select>
-            </div>
-
-            {/* Resting ECG */}
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>Resting ECG Results</label>
-              <select
-                name="restecg"
-                value={formData.restecg}
-                onChange={handleInputChange}
-                style={styles.select}
-              >
-                <option value={0}>0: Normal</option>
-                <option value={1}>1: ST-T Wave Abnormality</option>
-                <option value={2}>2: Left Ventricular Hypertrophy</option>
-              </select>
-            </div>
-
-            {/* Max Heart Rate (Thalach) */}
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>Max Heart Rate (Thalach)</label>
-              <input
-                type="number"
-                name="thalach"
-                value={formData.thalach}
-                onChange={handleInputChange}
-                style={styles.input}
-              />
-            </div>
-
-            {/* Exercise Induced Angina */}
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>Exercise Induced Angina</label>
-              <select
-                name="exang"
-                value={formData.exang}
-                onChange={handleInputChange}
-                style={styles.select}
-              >
-                <option value={0}>0: No</option>
-                <option value={1}>1: Yes</option>
-              </select>
-            </div>
-
-            {/* Oldpeak */}
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>ST Depression (Oldpeak)</label>
-              <input
-                type="number"
-                step="0.1"
-                name="oldpeak"
-                value={formData.oldpeak}
-                onChange={handleInputChange}
-                style={styles.input}
-              />
-            </div>
-
-            {/* Slope */}
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>Peak Exercise ST Slope</label>
-              <select
-                name="slope"
-                value={formData.slope}
-                onChange={handleInputChange}
-                style={styles.select}
-              >
-                <option value={0}>0: Upsloping</option>
-                <option value={1}>1: Flat</option>
-                <option value={2}>2: Downsloping</option>
-              </select>
-            </div>
-
-            {/* Major Vessels (ca) */}
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>Fluoroscopy Vessels (0-4) (ca)</label>
-              <input
-                type="number"
-                name="ca"
-                min="0"
-                max="4"
-                value={formData.ca}
-                onChange={handleInputChange}
-                style={styles.input}
-              />
-            </div>
-
-            {/* Thalassemia status */}
-            <div style={styles.inputGroup}>
-              <label style={styles.label}>Thalassemia Status (Thal)</label>
-              <select
-                name="thal"
-                value={formData.thal}
-                onChange={handleInputChange}
-                style={styles.select}
-              >
-                <option value={0}>0: Normal</option>
-                <option value={1}>1: Fixed Defect</option>
-                <option value={2}>2: Reversible Defect</option>
-                <option value={3}>3: Unknown</option>
-              </select>
-            </div>
-          </div>
+          <div style={styles.formGrid}>{FORM_FIELDS.map(renderInputField)}</div>
 
           <button type="submit" disabled={loading} style={styles.button}>
             {loading ? "Evaluating Tensors..." : "Predict Heart Disease"}
           </button>
         </form>
 
-        {/* Right Side: Execution Output Displays */}
-        <div style={styles.outputSection}>
+        {/* Output Section */}
+        <section style={styles.outputSection}>
           <div style={styles.card}>
             <h2 style={styles.sectionTitle}>Diagnostic Evaluation Output</h2>
 
-            {/* Initial Empty State */}
-            {prediction === null && !loading && !error && (
+            {!prediction && !loading && !error && (
               <div style={styles.emptyState}>
-                <div style={{ fontSize: "2.5rem", marginBottom: "0.5rem" }}>
-                  📊
-                </div>
-                <p style={{ margin: 0 }}>
+                <div style={styles.emptyIcon}>📊</div>
+
+                <p style={styles.emptyText}>
                   Awaiting diagnostic execution request parameters. Fill out
                   clinical data values and select evaluate.
                 </p>
               </div>
             )}
 
-            {/* Processing State */}
             {loading && (
               <div style={styles.loadingState}>
                 <div style={styles.spinner}></div>
+
                 <p>
                   Running inputs matrix through Random Forest pipeline arrays...
                 </p>
               </div>
             )}
 
-            {/* Error Fallback */}
             {error && (
               <div style={styles.errorBox}>
                 <strong>⚠️ Pipeline Interface Error:</strong>
-                <p style={{ margin: "4px 0 0 0", fontSize: "0.9rem" }}>
-                  {error}
-                </p>
+
+                <p style={styles.errorText}>{error}</p>
               </div>
             )}
 
-            {/* Dynamic Results Metric Display */}
             {prediction !== null && (
-              <div
-                style={prediction === 1 ? styles.riskCard : styles.clearCard}
-              >
+              <div style={isHighRisk ? styles.riskCard : styles.clearCard}>
                 <div style={styles.resultBadge}>
-                  {prediction === 1
-                    ? "⚠️ HIGH RISK INDICATORS"
-                    : "✅ STATUS NORMAL"}
+                  {isHighRisk ? "⚠️ HIGH RISK INDICATORS" : "✅ STATUS NORMAL"}
                 </div>
+
                 <h3 style={styles.resultHeading}>
-                  {prediction === 1
+                  {isHighRisk
                     ? "Heart Disease Presence Predicted"
                     : "No Critical Vectors Present"}
                 </h3>
+
                 <p style={styles.resultText}>
-                  {prediction === 1
+                  {isHighRisk
                     ? "The diagnostic classification pipeline has registered positive tensor matches for localized arterial vulnerabilities based on input metrics parameters."
                     : "The clinical metrics input parameters sit within nominal boundaries optimized by the machine learning algorithm clusters."}
                 </p>
-                <div
-                  style={{
-                    marginTop: "1rem",
-                    paddingTop: "1rem",
-                    borderTop: "1px solid rgba(0,0,0,0.06)",
-                    fontSize: "0.8rem",
-                    opacity: 0.8,
-                  }}
-                >
+
+                <div style={styles.modelInfo}>
                   <strong>Model Accuracy:</strong> Evaluated on stratified
                   distribution matrices.
                 </div>
               </div>
             )}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );
 }
 
-// Modern Clean CSS Design Spec Styles object
 const styles = {
   container: {
     maxWidth: "1100px",
@@ -350,6 +293,7 @@ const styles = {
       '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     color: "#1e293b",
   },
+
   header: {
     display: "flex",
     alignItems: "center",
@@ -358,6 +302,12 @@ const styles = {
     borderBottom: "2px solid #e2e8f0",
     paddingBottom: "15px",
   },
+
+  titleContainer: {
+    flex: 1,
+    textAlign: "center",
+  },
+
   brandIcon: {
     fontSize: "2rem",
     backgroundColor: "#fef2f2",
@@ -365,18 +315,20 @@ const styles = {
     borderRadius: "10px",
     border: "1px solid #fee2e2",
   },
+
   mainTitle: {
     margin: 0,
     fontSize: "1.8rem",
     fontWeight: "800",
     color: "#ef4444",
   },
-  tagline: { margin: 0, color: "#64748b", fontSize: "0.9rem" },
+
   layoutGrid: {
     display: "grid",
     gridTemplateColumns: "1.3fr 1fr",
     gap: "25px",
   },
+
   card: {
     backgroundColor: "#ffffff",
     border: "1px solid #e2e8f0",
@@ -384,22 +336,35 @@ const styles = {
     padding: "24px",
     boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
   },
+
   sectionTitle: {
-    margin: "0 0 20px 0",
+    margin: "0 0 20px",
     fontSize: "1.2rem",
     fontWeight: "700",
     color: "#0f172a",
     borderBottom: "1px solid #f1f5f9",
     paddingBottom: "8px",
   },
+
   formGrid: {
     display: "grid",
     gridTemplateColumns: "1fr 1fr",
     gap: "16px",
     marginBottom: "20px",
   },
-  inputGroup: { display: "flex", flexDirection: "column", gap: "6px" },
-  label: { fontSize: "0.82rem", fontWeight: "600", color: "#475569" },
+
+  inputGroup: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "6px",
+  },
+
+  label: {
+    fontSize: "0.82rem",
+    fontWeight: "600",
+    color: "#475569",
+  },
+
   input: {
     padding: "10px",
     borderRadius: "8px",
@@ -407,6 +372,7 @@ const styles = {
     fontSize: "0.9rem",
     backgroundColor: "#f8fafc",
   },
+
   select: {
     padding: "10px",
     borderRadius: "8px",
@@ -415,6 +381,7 @@ const styles = {
     backgroundColor: "#ffffff",
     cursor: "pointer",
   },
+
   button: {
     width: "100%",
     padding: "12px",
@@ -425,16 +392,29 @@ const styles = {
     fontSize: "1rem",
     fontWeight: "700",
     cursor: "pointer",
-    transition: "background 0.2s",
   },
-  outputSection: { display: "flex", flexDirection: "column" },
+
+  outputSection: {
+    display: "flex",
+    flexDirection: "column",
+  },
+
   emptyState: {
     textAlign: "center",
     padding: "40px 20px",
     color: "#94a3b8",
-    fontSize: "0.9rem",
+  },
+
+  emptyIcon: {
+    fontSize: "2.5rem",
+    marginBottom: "0.5rem",
+  },
+
+  emptyText: {
+    margin: 0,
     lineHeight: "1.5",
   },
+
   loadingState: {
     display: "flex",
     flexDirection: "column",
@@ -444,6 +424,7 @@ const styles = {
     color: "#2563eb",
     fontWeight: "600",
   },
+
   spinner: {
     width: "30px",
     height: "30px",
@@ -451,6 +432,7 @@ const styles = {
     borderTop: "3px solid #2563eb",
     borderRadius: "50%",
   },
+
   errorBox: {
     backgroundColor: "#fef2f2",
     border: "1px solid #fee2e2",
@@ -458,6 +440,12 @@ const styles = {
     padding: "15px",
     color: "#b91c1c",
   },
+
+  errorText: {
+    margin: "4px 0 0",
+    fontSize: "0.9rem",
+  },
+
   riskCard: {
     backgroundColor: "#fff5f5",
     border: "1px solid #feb2b2",
@@ -465,6 +453,7 @@ const styles = {
     padding: "20px",
     color: "#9b2c2c",
   },
+
   clearCard: {
     backgroundColor: "#f0fff4",
     border: "1px solid #9ae6b4",
@@ -472,6 +461,7 @@ const styles = {
     padding: "20px",
     color: "#22543d",
   },
+
   resultBadge: {
     display: "inline-block",
     padding: "4px 8px",
@@ -481,6 +471,24 @@ const styles = {
     backgroundColor: "rgba(0,0,0,0.06)",
     marginBottom: "10px",
   },
-  resultHeading: { margin: "0 0 8px 0", fontSize: "1.2rem", fontWeight: "700" },
-  resultText: { margin: 0, fontSize: "0.92rem", lineHeight: "1.5" },
+
+  resultHeading: {
+    margin: "0 0 8px",
+    fontSize: "1.2rem",
+    fontWeight: "700",
+  },
+
+  resultText: {
+    margin: 0,
+    fontSize: "0.92rem",
+    lineHeight: "1.5",
+  },
+
+  modelInfo: {
+    marginTop: "1rem",
+    paddingTop: "1rem",
+    borderTop: "1px solid rgba(0,0,0,0.06)",
+    fontSize: "0.8rem",
+    opacity: 0.8,
+  },
 };
